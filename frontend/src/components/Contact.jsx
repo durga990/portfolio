@@ -5,17 +5,34 @@ import { profile } from "../data";
 
 const inputCls = "w-full rounded-2xl border border-white/15 bg-black/40 px-5 py-3.5 text-white placeholder:text-white/40 outline-none transition focus:border-brand focus:shadow-[0_0_20px_rgba(255,90,31,.35)]";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export default function Contact() {
   const [f, setF] = useState({ name: "", email: "", message: "" });
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState("");
+  const [sending, setSending] = useState(false);
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  // Opens the visitor's email app with the message pre-filled, addressed to your email in data.js.
-  const submit = (e) => {
+  // Sends the message to the backend, which saves it in MongoDB.
+  const submit = async (e) => {
     e.preventDefault();
-    const body = `${f.message}\n\nFrom: ${f.name} (${f.email})`;
-    window.location.href = `mailto:${profile.email}?subject=${encodeURIComponent("Portfolio message from " + f.name)}&body=${encodeURIComponent(body)}`;
-    setSent(true);
+    setSending(true);
+    setStatus("");
+    try {
+      const res = await fetch(`${API_URL}/api/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(f),
+      });
+      if (res.status === 429) return setStatus("Too many messages. Please try again later.");
+      const data = await res.json();
+      setStatus(data.msg);
+      if (res.ok) setF({ name: "", email: "", message: "" });
+    } catch {
+      setStatus("Could not reach the server. Please email me instead.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const links = [
@@ -42,8 +59,8 @@ export default function Contact() {
             <label className="block"><span className="sr-only">Name</span><input required className={inputCls} placeholder="Your name" value={f.name} onChange={on("name")} /></label>
             <label className="block"><span className="sr-only">Email</span><input required type="email" className={inputCls} placeholder="Your email" value={f.email} onChange={on("email")} /></label>
             <label className="block"><span className="sr-only">Message</span><textarea required rows={5} className={inputCls} placeholder="Your message" value={f.message} onChange={on("message")} /></label>
-            <button type="submit" className="w-full rounded-full bg-brand py-4 text-lg font-medium transition hover:bg-brand2 hover:shadow-[0_0_30px_rgba(255,90,31,.6)]">Send message</button>
-            {sent && <p role="status" className="text-center text-brand2">Your email app opened with the message ready to send.</p>}
+            <button type="submit" disabled={sending} className="disabled:opacity-60 w-full rounded-full bg-brand py-4 text-lg font-medium transition hover:bg-brand2 hover:shadow-[0_0_30px_rgba(255,90,31,.6)]">{sending ? "Sending..." : "Send message"}</button>
+            {status && <p role="status" className="text-center text-brand2">{status}</p>}
           </form>
         </div>
         <p className="mt-16 text-center text-sm text-muted">© {new Date().getFullYear()} Durga. Built with React, Tailwind CSS and Framer Motion.</p>
